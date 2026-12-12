@@ -1,0 +1,12 @@
+{
+ "file": "streak_head.webp",
+ "cw": 1024,
+ "ch": 160,
+ "frames": 12,
+ "cols": 2,
+ "rows": 6,
+ "loop": true,
+ "coreY": 960,
+ "w": 2048,
+ "h": 1920
+}

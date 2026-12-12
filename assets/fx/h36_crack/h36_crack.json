@@ -1,0 +1,16 @@
+{
+ "file": "h36_crack.webp",
+ "kind": "clip",
+ "cw": 640,
+ "ch": 360,
+ "frames": 12,
+ "cols": 6,
+ "rows": 2,
+ "loop": false,
+ "coreY": 0,
+ "w": 3840,
+ "h": 720,
+ "durationMs": 500,
+ "from": "materials/stage-fx/delivery/runtime/direct/h36_crack/h36_crack.webp",
+ "label": "H36 · 균열"
+}

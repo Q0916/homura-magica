@@ -1,0 +1,1 @@
+var e=`L69S01`,t=[{id:`L69S01P0001`,kind:`heading`,raw:`### H69 秘密`,level:3},{id:`L69S01P0003`,kind:`narration`,raw:`しーっ。秘密だよ。誰にも言っちゃいけない、秘密。`}],n={scene:e,paragraphs:t};export{n as default,t as paragraphs,e as scene};

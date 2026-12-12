@@ -1,0 +1,1 @@
+var e=`L90S01`,t=[{id:`L90S01P0001`,kind:`heading`,raw:`### H90 鹿目家の台所`,level:3},{id:`L90S01P0004`,kind:`narration`,raw:`そして、何度目か。数えるのを忘れた春が再び巡ってきた頃。`},{id:`L90S01P0005`,kind:`narration`,raw:`鹿目家の食器棚には、春になると取り出して使っていた湯呑みが六つあった。`},{id:`L90S01P0006`,kind:`narration`,raw:`この頃取り出すのは、二つだけだった。`}],n={scene:e,paragraphs:t};export{n as default,t as paragraphs,e as scene};

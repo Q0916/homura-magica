@@ -1,0 +1,12 @@
+{
+ "file": "glow.webp",
+ "cw": 384,
+ "ch": 384,
+ "frames": 16,
+ "cols": 4,
+ "rows": 4,
+ "loop": true,
+ "coreY": 1536,
+ "w": 1536,
+ "h": 3072
+}

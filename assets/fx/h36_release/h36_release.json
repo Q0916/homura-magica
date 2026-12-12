@@ -1,0 +1,16 @@
+{
+ "file": "h36_release.webp",
+ "kind": "clip",
+ "cw": 640,
+ "ch": 360,
+ "frames": 31,
+ "cols": 6,
+ "rows": 6,
+ "loop": false,
+ "coreY": 0,
+ "w": 3840,
+ "h": 2160,
+ "durationMs": 1750,
+ "from": "materials/stage-fx/delivery/runtime/direct/h36_release/h36_release.webp",
+ "label": "H36 · 그릇 없는 방출"
+}

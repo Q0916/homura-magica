@@ -1,0 +1,1 @@
+var e=`L81S01`,t=[{id:`L81S01P0001`,kind:`heading`,raw:`### H81 マミさんの家の居間`,level:3},{id:`L81S01P0003`,kind:`narration`,raw:`戻ってくると、マミさんの家の居間に明かりが灯っていた。`},{id:`L81S01P0004`,kind:`dialogue`,raw:`まどか : 「おかえり！」`,speaker:`마도카`},{id:`L81S01P0005`,kind:`narration`,raw:`まどかは契約しなかった。代わりにいつも、みんなを待っていた。`}],n={scene:e,paragraphs:t};export{n as default,t as paragraphs,e as scene};

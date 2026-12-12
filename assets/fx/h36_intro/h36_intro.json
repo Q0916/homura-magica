@@ -1,0 +1,16 @@
+{
+ "file": "h36_intro.webp",
+ "kind": "clip",
+ "cw": 640,
+ "ch": 360,
+ "frames": 45,
+ "cols": 6,
+ "rows": 8,
+ "loop": false,
+ "coreY": 0,
+ "w": 3840,
+ "h": 2880,
+ "durationMs": 2000,
+ "from": "materials/stage-fx/delivery/runtime/direct/h36_intro/h36_intro.webp",
+ "label": "H36 · 감정이 넘침"
+}

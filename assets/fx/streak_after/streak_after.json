@@ -1,0 +1,12 @@
+{
+ "file": "streak_after.webp",
+ "cw": 1024,
+ "ch": 64,
+ "frames": 12,
+ "cols": 2,
+ "rows": 6,
+ "loop": false,
+ "coreY": 384,
+ "w": 2048,
+ "h": 768
+}

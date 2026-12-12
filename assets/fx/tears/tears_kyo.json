@@ -1,0 +1,21 @@
+{
+ "file": "tears_kyo.webp",
+ "mask": "tears_kyo_mask.webp",
+ "w": 1152,
+ "h": 1920,
+ "loop": {
+  "cell": 96,
+  "radius": 30,
+  "variants": 3,
+  "frames": 24,
+  "cols": 12
+ },
+ "detach": {
+  "y0": 576,
+  "cell": 112,
+  "radius": 30,
+  "dirs": 8,
+  "frames": 14,
+  "cols": 10
+ }
+}

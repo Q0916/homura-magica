@@ -1,0 +1,1 @@
+var e=`L89S01`,t=[{id:`L89S01P0001`,kind:`heading`,raw:`### H89 다시 제방길`,level:3},{id:`L89S01P0003`,kind:`narration`,raw:`그 이후로 아주, 아주 오랫동안. 누군가가 빠지는 일은 없었다.`}],n={scene:e,paragraphs:t};export{n as default,t as paragraphs,e as scene};

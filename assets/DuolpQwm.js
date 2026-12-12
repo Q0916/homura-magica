@@ -1,0 +1,1 @@
+var e=`L81S01`,t=[{id:`L81S01P0001`,kind:`heading`,raw:`### H81 마미네 거실`,level:3},{id:`L81S01P0003`,kind:`narration`,raw:`돌아오면, 마미 선배네 거실에 불이 켜져 있었다.`},{id:`L81S01P0004`,kind:`dialogue`,raw:`마도카 : "어서 와!"`,speaker:`마도카`},{id:`L81S01P0005`,kind:`narration`,raw:`마도카는 계약하지 않았다. 대신 언제나, 모두를 기다렸다.`}],n={scene:e,paragraphs:t};export{n as default,t as paragraphs,e as scene};

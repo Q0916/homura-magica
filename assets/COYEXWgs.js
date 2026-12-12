@@ -1,0 +1,1 @@
+var e=`L89S01`,t=[{id:`L89S01P0001`,kind:`heading`,raw:`### H89 再び、堤防道`,level:3},{id:`L89S01P0003`,kind:`narration`,raw:`それからずっと、ずっと長い間。誰かが欠けることはなかった。`}],n={scene:e,paragraphs:t};export{n as default,t as paragraphs,e as scene};

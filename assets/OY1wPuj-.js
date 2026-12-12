@@ -1,0 +1,1 @@
+var e=`L90S01`,t=[{id:`L90S01P0001`,kind:`heading`,raw:`### H90 카나메 가 부엌`,level:3},{id:`L90S01P0004`,kind:`narration`,raw:`그리고, 몇 번인가. 세는 걸 잊은 봄이 다시 찾아왔을 즈음.`},{id:`L90S01P0005`,kind:`narration`,raw:`카나메 가의 찬장에는, 봄마다 꺼내 쓰던 찻잔이 여섯 개 있었다.`},{id:`L90S01P0006`,kind:`narration`,raw:`요즘 꺼내는 것은, 두 개뿐이었다.`}],n={scene:e,paragraphs:t};export{n as default,t as paragraphs,e as scene};
