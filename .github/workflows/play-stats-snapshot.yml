@@ -38,14 +38,18 @@ jobs:
           path = pathlib.Path("play-stats-snapshot.json")
           previous = json.loads(path.read_text(encoding="utf-8"))
           today = dt.datetime.now(dt.timezone.utc)
-          query = urllib.parse.urlencode({
-              "start": "2026-12-01",
-              "end": (today.date() + dt.timedelta(days=1)).isoformat(),
-              "snapshot": today.strftime("%Y%m%d%H%M"),
-          })
+          # The counter CDN keys on its supported date fields, not arbitrary cache busters.
+          # Rotate among date ranges that all start well before the December release.
+          def counter_query(attempt):
+              slot = (int(today.timestamp()) // 1800) % 40 + 40 * attempt
+              window_start = dt.date(2026, 9, 1) + dt.timedelta(days=slot)
+              return urllib.parse.urlencode({
+                  "start": window_start.isoformat(),
+                  "end": (today.date() + dt.timedelta(days=1)).isoformat(),
+              })
           keys = ("part-two", "ending-normal", "ending-true", "ending-good", "extra-all")
           
-          def read(key):
+          def read(key, query):
               url = f"https://homura-magica.goatcounter.com/counter/{key}.json?{query}"
               try:
                   response = urllib.request.urlopen(
@@ -67,8 +71,17 @@ jobs:
                       raise ValueError(f"{key}: nonzero 404")
                   return result
           
-          with ThreadPoolExecutor(max_workers=6) as pool:
-              players, *totals = pool.map(read, ["played-save-v1", *(f"saved-v1-{key}" for key in keys)])
+          counters = ["played-save-v1", *(f"saved-v1-{key}" for key in keys)]
+          for attempt in range(2):
+              try:
+                  query = counter_query(attempt)
+                  with ThreadPoolExecutor(max_workers=6) as pool:
+                      players, *totals = pool.map(lambda key: read(key, query), counters)
+                  break
+              except (OSError, ValueError, KeyError) as exc:
+                  if attempt == 1:
+                      raise
+                  print(f"Primary range unavailable; trying alternate range: {exc}")
           raw = dict(zip(keys, totals))
           prior_raw = previous.get("rawMilestones", previous["milestones"])
           if players < previous["players"] or any(n < (prior_raw.get(k) or 0) for k, n in raw.items()):
