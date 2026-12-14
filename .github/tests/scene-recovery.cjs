@@ -43,7 +43,7 @@ async function boot(reload=false,ja=false,query=''){
  const context=vm.createContext(box);
  function get(id){
   if(modules[id])return modules[id];
-  const source=fs.readFileSync(site+'/'+id.split("?")[0],'utf8') + (id.includes('CwlG')?'\nexport { $ as engine, Mn as telemetry, sceneRecovery as recovery, YN as saves, fP as restore, yP as toTitle, se as index, RN as gauge, Mc as getScene, Fc as getCues, ON as segment, AN as extra, jN as setSegment, vc as segments };':'');
+  const source=fs.readFileSync(site+'/'+id.split("?")[0],'utf8') + (id.includes('CwlG')?'\nexport { aP as recordsPanel, rP as segmentEnd, $ as engine, Mn as telemetry, sceneRecovery as recovery, YN as saves, fP as restore, yP as toTitle, se as index, RN as gauge, Mc as getScene, Fc as getCues, ON as segment, AN as extra, jN as setSegment, vc as segments };':'');
   return modules[id]=new vm.SourceTextModule(source,{identifier:id,context,initializeImportMeta(m){m.url=root+id},importModuleDynamically:async (s,parent)=>{imports.push(s);if(network.fail?.(s))throw new TypeError("simulated network loss");return load(path.join(path.dirname(parent.identifier),s))}});
  }
  async function load(id){
@@ -104,6 +104,9 @@ async function test(name,fn){
  await fn();
  console.log('PASS',++count,name);
 }
+// Reuse the isolated game harness from the ending tests without starting this suite.
+module.exports={boot,db,session,calls,slot,snapshot,sleep,tick};
+if (require.main === module) {
 const watchdog=setTimeout(()=>{throw new Error('Unfinished recovery test')},60000);
 (async()=>{
  await test('first retry uses a new module URL and shares good direction file',async()=>{
@@ -263,3 +266,4 @@ const watchdog=setTimeout(()=>{throw new Error('Unfinished recovery test')},6000
  });
  assert.equal(count,16);console.log('COMPLETED',count);
 })().catch(e=>{console.error(e.stack.split('\n').map(t=>t.slice(0,250)).join('\n'));process.exitCode=1}).finally(()=>clearTimeout(watchdog));
+}

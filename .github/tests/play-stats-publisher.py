@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 workflow = (Path(__file__).resolve().parents[1] / "workflows/play-stats-snapshot.yml").read_text()
 source = textwrap.dedent(workflow.split("python3 - <<'PYTHON'\n", 1)[1].split("\n          PYTHON", 1)[0])
-keys = ["part-two", "ending-normal", "ending-true", "ending-good", "extra-all"]
+keys = ["part-two", "ending-normal", "ending-true", "ending-good", "extra-all", "endings-all"]
 routes = ["played-save-v1", *("saved-v1-" + k for k in keys)]
 previous = {
     "version": 1, "checkedAt": "2026-12-14T15:47:45Z", "players": 11,
@@ -35,7 +35,8 @@ class Publisher(unittest.TestCase):
             self.assertEqual(set(parse_qs(u.query)), {"start", "end"})
             index = ["/counter/" + k + ".json" for k in routes].index(u.path)
             requests.append(u.query)
-            value = (alternate if len(requests) > 6 and alternate else values)[index]
+            batch = alternate if len(requests) > 7 and alternate else values
+            value = (batch + [0])[index]
             if value is None:
                 raise OSError("simulated outage")
             data = io.BytesIO(json.dumps({"count": str(value)}).encode())
@@ -55,7 +56,7 @@ class Publisher(unittest.TestCase):
                     self.assertEqual(file.read_text(), original)
                     return
                 exec(source, {})
-            self.assertEqual(len(requests), 12 if alternate else 6)
+            self.assertEqual(len(requests), 14 if alternate else 7)
             self.assertEqual(len(set(requests)), 2 if alternate else 1)
             return json.loads(file.read_text())
 
@@ -63,13 +64,22 @@ class Publisher(unittest.TestCase):
         result = self.run_job(initial)
         self.assertRegex(result["checkedAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertNotEqual(result["checkedAt"], previous["checkedAt"])
+        for name in ("milestones", "rawMilestones"):
+            self.assertEqual(result[name].pop("endings-all"), 0)
         self.assertEqual({**result, "checkedAt": previous["checkedAt"]}, previous)
+
+    def test_intersection_has_its_own_counter(self):
+        for n in (0, 1, 2):
+            result = self.run_job([15, 5, 3, 4, 2, 1, n])
+            self.assertEqual(result["milestones"]["endings-all"], n)
+        self.run_job([15, 5, 1, 3, 2, 1, 2], error=True)
+        self.run_job([15, 5, 3, 3, 1, 1, 2], error=True)
 
     def test_monotonic_counts_and_independent_normal_route(self):
         result = self.run_job(["1,203", 2, 7, 1, 0, 4])
         self.assertEqual(result["players"], 1203)
-        self.assertEqual(result["milestones"], dict(zip(keys, [4, 7, 4, 4, 4])))
-        self.assertEqual(result["rawMilestones"], dict(zip(keys, [2, 7, 1, 0, 4])))
+        self.assertEqual(result["milestones"], dict(zip(keys, [4, 7, 4, 4, 4, 0])))
+        self.assertEqual(result["rawMilestones"], dict(zip(keys, [2, 7, 1, 0, 4, 0])))
 
     def test_alternate_range_on_regression(self):
         self.assertEqual(self.run_job([1, 1, 1, 0, 0, 1], alternate=initial)["players"], 11)

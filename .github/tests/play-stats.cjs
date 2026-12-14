@@ -49,11 +49,41 @@ const normal = a => a.transition('D07S05','CREDITS_THEN_TITLE');
     const db=new Map([[ledger,JSON.stringify(['start',N])]]);
     const x=profile({db}), full=Object.fromEntries(all.map(k=>[k,true]));
     x.a.syncSavedPlayer(full);await settle();
-    assert.deepEqual(x.calls,[P,...all.map(k=>'saved-v1-'+k)]);
+    assert.deepEqual(x.calls,[P,...['part-two','ending-true','ending-good',N,'extra-all','endings-all'].map(k=>'saved-v1-'+k)]);
     assert.deepEqual(x.done(),['start',N,...x.calls]);
     assert.deepEqual(x.before[0],['start',N]);
     for(const ack of x.before.slice(1)) assert(ack.includes(P));
     const y=profile({db});y.a.syncSavedPlayer(full);await settle();assert.deepEqual(y.calls,[]);
+  });
+  await run('all endings waits for three confirmations including a delayed response',async()=>{
+    let online=false;
+    const allKey='saved-v1-endings-all';
+    const x=profile({reply:k=>k===E&&!online?offline():ok});
+    x.a.firstLine({});normal(x.a);
+    x.a.transition('L70S01','TITLE');x.a.transition('L91S01','TITLE');await settle();
+    assert(!x.calls.includes(allKey));assert(!x.done().includes(E));
+    online=true;x.emit('online');await settle();
+    assert(x.done().includes(allKey));assert(x.calls.lastIndexOf(E)<x.calls.indexOf(allKey));
+    normal(x.a);x.a.titleVisible(true);await settle();
+    assert.equal(x.calls.filter(k=>k===allKey).length,1);
+  });
+  await run('failed all-endings delivery recovers on a later boot without replaying any prior receipts',async()=>{
+    const allKey='saved-v1-endings-all', done=[P,E,'saved-v1-ending-true','saved-v1-ending-good'];
+    const db=new Map([[ledger,JSON.stringify(done)]]);
+    const x=profile({db,reply:offline});x.a.recoverFirstLine({});await settle();
+    assert.deepEqual(x.calls,[allKey]);assert.deepEqual(x.done(),done);
+    const y=profile({db});y.a.recoverFirstLine({});await settle();
+    assert.deepEqual(y.calls,[allKey]);assert.deepEqual(y.done(),[...done,allKey]);
+    const z=profile({db});z.a.recoverFirstLine({});await settle();assert.deepEqual(z.calls,[]);
+  });
+  await run('two browser profiles cannot combine their endings, two tabs on one profile deduplicate',async()=>{
+    const a=profile(),b=profile(),k='saved-v1-endings-all';
+    a.a.firstLine({'ending-true':true,'ending-good':true});b.a.firstLine({[N]:true});await settle();
+    assert(!a.calls.includes(k));assert(!b.calls.includes(k));
+    const db=new Map([[ledger,JSON.stringify([P,E,'saved-v1-ending-true','saved-v1-ending-good'])]]);
+    const x=profile({db}),y=profile({db});
+    x.a.recoverFirstLine({});y.a.recoverFirstLine({});await settle();
+    assert.deepEqual(x.calls.concat(y.calls),[k]);
   });
   await run('repeat play preserves separate legacy run events',async()=>{
     const x=profile();
@@ -73,7 +103,8 @@ const normal = a => a.transition('D07S05','CREDITS_THEN_TITLE');
     x.a.excludeImported(full);x.a.firstLine(full);await settle();
     for(const k of ['extraSeen:1','extraSeen:3','goodClear']) x.a.replayExtra(k);
     await settle();assert.deepEqual(x.calls,[P]);
-    x.a.replayExtra('extraSeen:2');await settle();assert(x.done().includes('saved-v1-extra-all'));
+    x.a.replayExtra('extraSeen:2');await settle();assert(!x.done().includes('saved-v1-extra-all'));
+    x.a.transition('L91S01','TITLE');await settle();assert(x.done().includes('saved-v1-extra-all'));
   });
   await run('failed player blocks all numerator requests, online drains both',async()=>{
     let down=true;

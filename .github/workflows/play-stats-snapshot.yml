@@ -47,7 +47,7 @@ jobs:
                   "start": window_start.isoformat(),
                   "end": (today.date() + dt.timedelta(days=1)).isoformat(),
               })
-          keys = ("part-two", "ending-normal", "ending-true", "ending-good", "extra-all")
+          keys = ("part-two", "ending-normal", "ending-true", "ending-good", "extra-all", "endings-all")
           
           def read(key, query):
               url = f"https://homura-magica.goatcounter.com/counter/{key}.json?{query}"
@@ -83,6 +83,9 @@ jobs:
                       raise ValueError("Counter regressed, preserving last published snapshot")
                   if any(n > players for n in totals):
                       raise ValueError("Milestone exceeds player total, preserving last published snapshot")
+                  # A separate receipt proves the intersection, never infer it from route totals.
+                  if raw["endings-all"] > min(raw["ending-normal"], max(raw["ending-good"], raw["extra-all"])):
+                      raise ValueError("All endings exceeds an individual achievement")
                   break
               except (OSError, ValueError, KeyError) as exc:
                   if attempt == 1:
