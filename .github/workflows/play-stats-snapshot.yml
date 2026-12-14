@@ -72,20 +72,22 @@ jobs:
                   return result
           
           counters = ["played-save-v1", *(f"saved-v1-{key}" for key in keys)]
+          prior_raw = previous.get("rawMilestones", previous["milestones"])
           for attempt in range(2):
               try:
                   query = counter_query(attempt)
                   with ThreadPoolExecutor(max_workers=6) as pool:
                       players, *totals = pool.map(lambda key: read(key, query), counters)
+                  raw = dict(zip(keys, totals))
+                  if players < previous["players"] or any(n < (prior_raw.get(k) or 0) for k, n in raw.items()):
+                      raise ValueError("Counter regressed, preserving last published snapshot")
+                  if any(n > players for n in totals):
+                      raise ValueError("Milestone exceeds player total, preserving last published snapshot")
                   break
               except (OSError, ValueError, KeyError) as exc:
                   if attempt == 1:
                       raise
                   print(f"Primary range unavailable; trying alternate range: {exc}")
-          raw = dict(zip(keys, totals))
-          prior_raw = previous.get("rawMilestones", previous["milestones"])
-          if players < previous["players"] or any(n < (prior_raw.get(k) or 0) for k, n in raw.items()):
-              raise ValueError("Counter regressed; preserving last published snapshot")
 
           def display_counts(players, raw):
               # Aggregate lower bounds, never sums: full extra -> good -> true -> part two.
@@ -99,16 +101,16 @@ jobs:
 
           milestones = display_counts(players, raw)
           minimums = [k for k in keys if milestones[k] is not None and milestones[k] > raw[k]]
-          if (players != previous["players"] or raw != previous.get("rawMilestones")
-                  or milestones != previous["milestones"] or minimums != previous.get("minimumsApplied")):
-              updated = {
-                  "version": 1, "checkedAt": today.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                  "players": players, "milestones": milestones, "rawMilestones": raw,
-                  "minimumsApplied": minimums,
-              }
-              path.write_text(json.dumps(updated, separators=(",", ":")) + "\n", encoding="utf-8")
+          # Publish the time of a complete verification even if no new players arrived.
+          checked = dt.datetime.now(dt.timezone.utc)
+          updated = {
+              "version": 1, "checkedAt": checked.strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "players": players, "milestones": milestones, "rawMilestones": raw,
+              "minimumsApplied": minimums,
+          }
+          path.write_text(json.dumps(updated, separators=(",", ":")) + "\n", encoding="utf-8")
           PYTHON
-      - name: Publish changed aggregate numbers only
+      - name: Publish verified counts and check time on the data branch
         shell: bash
         run: |
           if git diff --quiet -- play-stats-snapshot.json; then exit 0; fi

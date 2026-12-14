@@ -1,0 +1,86 @@
+"""Offline publisher tests. Run python3 .github/tests/play-stats-publisher.py."""
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import textwrap
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
+
+workflow = (Path(__file__).resolve().parents[1] / "workflows/play-stats-snapshot.yml").read_text()
+source = textwrap.dedent(workflow.split("python3 - <<'PYTHON'\n", 1)[1].split("\n          PYTHON", 1)[0])
+keys = ["part-two", "ending-normal", "ending-true", "ending-good", "extra-all"]
+routes = ["played-save-v1", *("saved-v1-" + k for k in keys)]
+previous = {
+    "version": 1, "checkedAt": "2026-12-14T15:47:45Z", "players": 11,
+    "milestones": dict(zip(keys, [2, 1, 1, 1, 1])),
+    "rawMilestones": dict(zip(keys, [2, 1, 0, 0, 1])),
+    "minimumsApplied": ["ending-true", "ending-good"],
+}
+initial = [11, 2, 1, 0, 0, 1]
+
+
+class Publisher(unittest.TestCase):
+    def run_job(self, values, *, error=False, alternate=None, age=0):
+        requests = []
+
+        def fetch(request, timeout):
+            u = urlsplit(request.full_url)
+            self.assertEqual((u.scheme, u.netloc), ("https", "homura-magica.goatcounter.com"))
+            self.assertEqual(request.get_method(), "GET")
+            self.assertIsNone(request.data)
+            self.assertEqual(set(parse_qs(u.query)), {"start", "end"})
+            index = ["/counter/" + k + ".json" for k in routes].index(u.path)
+            requests.append(u.query)
+            value = (alternate if len(requests) > 6 and alternate else values)[index]
+            if value is None:
+                raise OSError("simulated outage")
+            data = io.BytesIO(json.dumps({"count": str(value)}).encode())
+            data.code, data.headers = 200, {"Age": str(age)}
+            if value == 0:
+                raise HTTPError(request.full_url, 404, "no hits", data.headers, data)
+            return data
+
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            file = Path("play-stats-snapshot.json")
+            original = json.dumps(previous)
+            file.write_text(original)
+            with patch("urllib.request.urlopen", fetch), contextlib.redirect_stdout(io.StringIO()):
+                if error:
+                    with self.assertRaises((ValueError, OSError)):
+                        exec(source, {})
+                    self.assertEqual(file.read_text(), original)
+                    return
+                exec(source, {})
+            self.assertEqual(len(requests), 12 if alternate else 6)
+            self.assertEqual(len(set(requests)), 2 if alternate else 1)
+            return json.loads(file.read_text())
+
+    def test_time_advances_even_when_totals_do_not(self):
+        result = self.run_job(initial)
+        self.assertRegex(result["checkedAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertNotEqual(result["checkedAt"], previous["checkedAt"])
+        self.assertEqual({**result, "checkedAt": previous["checkedAt"]}, previous)
+
+    def test_monotonic_counts_and_independent_normal_route(self):
+        result = self.run_job(["1,203", 2, 7, 1, 0, 4])
+        self.assertEqual(result["players"], 1203)
+        self.assertEqual(result["milestones"], dict(zip(keys, [4, 7, 4, 4, 4])))
+        self.assertEqual(result["rawMilestones"], dict(zip(keys, [2, 7, 1, 0, 4])))
+
+    def test_alternate_range_on_regression(self):
+        self.assertEqual(self.run_job([1, 1, 1, 0, 0, 1], alternate=initial)["players"], 11)
+
+    def test_no_publication_on_invalid_input(self):
+        for values in ([10, 2, 1, 0, 0, 1], [12, 1, 1, 0, 0, 1], [12, 13, 1, 0, 0, 1],
+                       [12, 2, "?", 0, 0, 1], [12, 2, 1, None, 0, 1]):
+            with self.subTest(values=values):
+                self.run_job(values, error=True)
+        self.run_job(initial, age=301, error=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
