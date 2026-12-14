@@ -69,13 +69,29 @@ jobs:
           
           with ThreadPoolExecutor(max_workers=6) as pool:
               players, *totals = pool.map(read, ["played-save-v1", *(f"saved-v1-{key}" for key in keys)])
-          milestones = dict(zip(keys, totals))
-          if players < previous["players"] or any(n < (previous["milestones"].get(k) or 0) for k, n in milestones.items()):
+          raw = dict(zip(keys, totals))
+          prior_raw = previous.get("rawMilestones", previous["milestones"])
+          if players < previous["players"] or any(n < (prior_raw.get(k) or 0) for k, n in raw.items()):
               raise ValueError("Counter regressed; preserving last published snapshot")
-          if players != previous["players"] or milestones != previous["milestones"]:
+
+          def display_counts(players, raw):
+              # Aggregate lower bounds, never sums: full extra -> good -> true -> part two.
+              # Normal ending is an independent route. Ignore impossible over-cohort hits.
+              display = {k: n if n <= players else None for k, n in raw.items()}
+              chain = ("part-two", "ending-true", "ending-good", "extra-all")
+              for earlier, later in reversed(list(zip(chain, chain[1:]))):
+                  if display[later] and display[later] > (display[earlier] or 0):
+                      display[earlier] = display[later]
+              return display
+
+          milestones = display_counts(players, raw)
+          minimums = [k for k in keys if milestones[k] is not None and milestones[k] > raw[k]]
+          if (players != previous["players"] or raw != previous.get("rawMilestones")
+                  or milestones != previous["milestones"] or minimums != previous.get("minimumsApplied")):
               updated = {
                   "version": 1, "checkedAt": today.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                  "players": players, "milestones": milestones
+                  "players": players, "milestones": milestones, "rawMilestones": raw,
+                  "minimumsApplied": minimums,
               }
               path.write_text(json.dumps(updated, separators=(",", ":")) + "\n", encoding="utf-8")
           PYTHON
