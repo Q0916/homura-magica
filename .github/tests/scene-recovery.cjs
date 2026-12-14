@@ -22,8 +22,8 @@ async function request(url,opts) {
  }
  throw new Error('blocked: '+String(url).slice(0,80));
 }
-async function boot(reload=false,ja=false){
- const modules={},nodes=[],raf=[],events={},rootNodes={};
+async function boot(reload=false,ja=false,query=''){
+ const localCalls=[],modules={},nodes=[],raf=[],events={},rootNodes={};
  class El {
   constructor(tag){this.tagName=tag.toUpperCase();this.style={setProperty(){},removeProperty(){},getPropertyValue(){return ''}};this.dataset={};this.children=[];this.childNodes=this.children;this.textContent='';this.classList={add(){},remove(){this.isConnected=false},toggle(){},contains(){return false}};this.listeners={};this.isConnected=true;nodes.push(this)}
   addEventListener(k,fn){(this.listeners[k]||=[]).push(fn)}
@@ -37,7 +37,8 @@ async function boot(reload=false,ja=false){
  }
  const document={addEventListener(k,f){(events[k]??=[]).push(f)},hasFocus(){return true},body:new El('body'),head:new El('head'),documentElement:new El('html'),removeEventListener(){},getElementById:id=>rootNodes[id]??=new El('div'),querySelector(){return new El('div')},querySelectorAll(){return []},getElementsByTagName(){return []},createElement:t=>new El(t),createElementNS:(n,t)=>new El(t),createTextNode:v=>({textContent:v}),createDocumentFragment:()=>new El('fragment'),fonts:{*[Symbol.iterator](){},ready:Promise.resolve(),load:async()=>[]}};
  for(let id of ["stage","ui","veil"]){let e=document.getElementById(id);e.parentNode=document.getElementById("frame");e.parentNode.append(e)}
- const box={Event,dispatchEvent(){},document,navigator:{language:ja?'ja':'ko',userAgent:'Node test',maxTouchPoints:0},localStorage,sessionStorage,location:Object.assign(new URL(root),{reload:()=>{box.reloaded=true}}),console,URL,URLSearchParams,TextEncoder,TextDecoder,AbortController,performance:{now:()=>performance.now(),getEntriesByType:()=>[{type:reload?"reload":"navigate"}]},fetch:request,requestAnimationFrame:f=>raf.push(f),cancelAnimationFrame(){},setTimeout:(fn,n,...args)=>{if(n===5000){let h={fn,cancelled:false};fakes.push(h);return h} const h=setTimeout(fn,[1200,2400].includes(n)?0:n,...args);if(![1200,2400].includes(n))h.unref();return h},clearTimeout(h){if(h?.fn)h.cancelled=true;else clearTimeout(h)},setInterval:()=>0,clearInterval,queueMicrotask,matchMedia:()=>({matches:false,addEventListener(){}}),innerWidth:1280,innerHeight:720,devicePixelRatio:1,getComputedStyle:()=>({transitionProperty:"none",transitionDuration:"0s",transitionDelay:"0s",getPropertyValue(){return '1px'}}),addEventListener(k,f){(events[k]??=[]).push(f)},removeEventListener(){},Image:class extends El{constructor(){super('img')} decode(){return Promise.resolve()}},HTMLElement:El,HTMLCanvasElement:El,MutationObserver:class{observe(){}},ResizeObserver:class {observe(){}},screen:{width:1280,height:720},structuredClone};
+ const box={Event,dispatchEvent(){},document,navigator:{language:ja?'ja':'ko',userAgent:'Node test',maxTouchPoints:0},localStorage,sessionStorage,location:Object.assign(new URL(root+query),{reload:()=>{box.reloaded=true}}),console,URL,URLSearchParams,TextEncoder,TextDecoder,AbortController,performance:{now:()=>performance.now(),getEntriesByType:()=>[{type:reload?"reload":"navigate"}]},fetch:(url,opts)=>{localCalls.push(url);return request(url,opts)},requestAnimationFrame:f=>raf.push(f),cancelAnimationFrame(){},setTimeout:(fn,n,...args)=>{if(n===5000){let h={fn,cancelled:false};fakes.push(h);return h} const h=setTimeout(fn,[1200,2400].includes(n)?0:n,...args);if(![1200,2400].includes(n))h.unref();return h},clearTimeout(h){if(h?.fn)h.cancelled=true;else clearTimeout(h)},setInterval:()=>0,clearInterval,queueMicrotask,matchMedia:()=>({matches:false,addEventListener(){}}),innerWidth:1280,innerHeight:720,devicePixelRatio:1,getComputedStyle:()=>({transitionProperty:"none",transitionDuration:"0s",transitionDelay:"0s",getPropertyValue(){return '1px'}}),addEventListener(k,f){(events[k]??=[]).push(f)},removeEventListener(){},Image:class extends El{constructor(){super('img')} decode(){return Promise.resolve()}},HTMLElement:El,HTMLCanvasElement:El,MutationObserver:class{observe(){}},ResizeObserver:class {observe(){}},screen:{width:1280,height:720},structuredClone};
+ box.history={replaceState(_state,_title,url){box.location.href=new URL(url,root).href}};
  box.window=box;box.self=box;document.defaultView=box;
  const context=vm.createContext(box);
  function get(id){
@@ -59,7 +60,7 @@ async function boot(reload=false,ja=false){
  function click(label){let b=getButtons().find(n=>n.textContent===label);assert.ok(b,label+' unavailable: '+getButtons().map(n=>n.textContent));b.click();}
  const fire=name=>(events[name]||[]).forEach(f=>f({type:name}));
  const config=src=>vm.runInContext(src,context);
- return {ent,main,nodes,context,events,engine,click,fire,getButtons,config};
+ return {localCalls,ent,main,nodes,context,events,engine,click,fire,getButtons,config};
 }
 const key='homura-magica:scene-recovery-v1';
 const saved=()=>JSON.parse(session.get(key)||'null')?.point;
@@ -247,5 +248,18 @@ const watchdog=setTimeout(()=>{throw new Error('Unfinished recovery test')},6000
   assert.equal(a.main.saves.read('quick').gauge,15);
   assert(!saved());assert(!a.getButtons().length);
  });
- assert.equal(count,15);console.log('COMPLETED',count);
+ await test('entry URL cleanup keeps QA excluded through first line and reload',async()=>{
+  for (const query of ['?qa=1','?lang=ko&scene=D01S01','?qa']){
+   const a=await boot(false,false,query);
+   assert.equal(a.context.location.search,'?qa');
+   assert.equal(a.main.telemetry.available,false);
+   a.main.telemetry.firstLine({start:true,'ending-normal':true});
+   assert.deepEqual(a.localCalls.filter(url=>url.includes('goatcounter.com')||url.includes('play-stats-snapshot')),[]);
+  }
+  const normal=await boot(false,false,'?lang=ko');
+  assert.equal(normal.context.location.search,'');
+  assert(normal.main.telemetry.available);
+  assert(normal.localCalls.some(url=>url.includes('count?p=visit')));
+ });
+ assert.equal(count,16);console.log('COMPLETED',count);
 })().catch(e=>{console.error(e.stack.split('\n').map(t=>t.slice(0,250)).join('\n'));process.exitCode=1}).finally(()=>clearTimeout(watchdog));
