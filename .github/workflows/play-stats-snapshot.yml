@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: public-play-stats-snapshot
@@ -16,8 +16,12 @@ concurrency:
 
 jobs:
   refresh:
+    # The authoring repository carries this file for the release, but never publishes counts.
+    if: github.repository == 'Q0916/homura-magica' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -33,8 +37,8 @@ jobs:
           import urllib.error
           import urllib.parse
           import urllib.request
-          from concurrent.futures import ThreadPoolExecutor
-          
+          import time
+
           path = pathlib.Path("play-stats-snapshot.json")
           previous = json.loads(path.read_text(encoding="utf-8"))
           today = dt.datetime.now(dt.timezone.utc)
@@ -48,12 +52,12 @@ jobs:
                   "end": (today.date() + dt.timedelta(days=1)).isoformat(),
               })
           keys = ("part-two", "ending-normal", "ending-true", "ending-good", "extra-all", "endings-all")
-          
+
           def read(key, query):
               url = f"https://homura-magica.goatcounter.com/counter/{key}.json?{query}"
               try:
                   response = urllib.request.urlopen(
-                      urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=18
+                      urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=12
                   )
               except urllib.error.HTTPError as exc:
                   if exc.code != 404:
@@ -70,14 +74,18 @@ jobs:
                   if response.code == 404 and result != 0:
                       raise ValueError(f"{key}: nonzero 404")
                   return result
-          
+
           counters = ["played-save-v1", *(f"saved-v1-{key}" for key in keys)]
           prior_raw = previous.get("rawMilestones", previous["milestones"])
           for attempt in range(2):
               try:
                   query = counter_query(attempt)
-                  with ThreadPoolExecutor(max_workers=6) as pool:
-                      players, *totals = pool.map(lambda key: read(key, query), counters)
+                  batch = []
+                  for key in counters:
+                      if batch:
+                          time.sleep(0.5)
+                      batch.append(read(key, query))
+                  players, *totals = batch
                   raw = dict(zip(keys, totals))
                   if players < previous["players"] or any(n < (prior_raw.get(k) or 0) for k, n in raw.items()):
                       raise ValueError("Counter regressed, preserving last published snapshot")
@@ -88,22 +96,23 @@ jobs:
                       raise ValueError("All endings exceeds an individual achievement")
                   break
               except (OSError, ValueError, KeyError) as exc:
-                  if attempt == 1:
+                  # Let the next scheduled run handle a rate limit.
+                  if attempt == 1 or getattr(exc, "code", None) == 429:
                       raise
                   print(f"Primary range unavailable; trying alternate range: {exc}")
 
-          def display_counts(players, raw):
+          def display_counts(raw):
               # Aggregate lower bounds, never sums: full extra -> good -> true -> part two.
-              # Normal ending is an independent route. Ignore impossible over-cohort hits.
-              display = {k: n if n <= players else None for k, n in raw.items()}
+              # Normal ending is an independent route. Over-cohort hits were rejected above.
+              display = dict(raw)
               chain = ("part-two", "ending-true", "ending-good", "extra-all")
               for earlier, later in reversed(list(zip(chain, chain[1:]))):
                   if display[later] and display[later] > (display[earlier] or 0):
                       display[earlier] = display[later]
               return display
 
-          milestones = display_counts(players, raw)
-          minimums = [k for k in keys if milestones[k] is not None and milestones[k] > raw[k]]
+          milestones = display_counts(raw)
+          minimums = [k for k in keys if milestones[k] > raw[k]]
           # Publish the time of a complete verification even if no new players arrived.
           checked = dt.datetime.now(dt.timezone.utc)
           updated = {

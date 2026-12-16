@@ -1,5 +1,6 @@
 """Offline publisher tests. Run python3 .github/tests/play-stats-publisher.py."""
 import contextlib
+import os
 import io
 import json
 from pathlib import Path
@@ -10,7 +11,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
-workflow = (Path(__file__).resolve().parents[1] / "workflows/play-stats-snapshot.yml").read_text()
+workflow = (Path(__file__).resolve().parents[1] / "workflows/play-stats-snapshot.yml").read_text(encoding="utf-8")
 source = textwrap.dedent(workflow.split("python3 - <<'PYTHON'\n", 1)[1].split("\n          PYTHON", 1)[0])
 keys = ["part-two", "ending-normal", "ending-true", "ending-good", "extra-all", "endings-all"]
 routes = ["played-save-v1", *("saved-v1-" + k for k in keys)]
@@ -21,6 +22,16 @@ previous = {
     "minimumsApplied": ["ending-true", "ending-good"],
 }
 initial = [11, 2, 1, 0, 0, 1]
+
+
+@contextlib.contextmanager
+def working_directory(folder):
+    before = Path.cwd()
+    try:
+        os.chdir(folder)
+        yield
+    finally:
+        os.chdir(before)
 
 
 class Publisher(unittest.TestCase):
@@ -37,6 +48,8 @@ class Publisher(unittest.TestCase):
             requests.append(u.query)
             batch = alternate if len(requests) > 7 and alternate else values
             value = (batch + [0])[index]
+            if value == "429":
+                raise HTTPError(request.full_url, 429, "rate limit", {}, None)
             if value is None:
                 raise OSError("simulated outage")
             data = io.BytesIO(json.dumps({"count": str(value)}).encode())
@@ -45,17 +58,21 @@ class Publisher(unittest.TestCase):
                 raise HTTPError(request.full_url, 404, "no hits", data.headers, data)
             return data
 
-        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+        with tempfile.TemporaryDirectory() as directory, working_directory(directory):
             file = Path("play-stats-snapshot.json")
             original = json.dumps(previous)
             file.write_text(original)
-            with patch("urllib.request.urlopen", fetch), contextlib.redirect_stdout(io.StringIO()):
+            with patch("urllib.request.urlopen", fetch), patch("time.sleep") as wait, contextlib.redirect_stdout(io.StringIO()):
                 if error:
                     with self.assertRaises((ValueError, OSError)):
                         exec(source, {})
                     self.assertEqual(file.read_text(), original)
+                    if "429" in values:
+                        self.assertEqual(len(requests), values.index("429") + 1)
                     return
                 exec(source, {})
+                self.assertEqual(wait.call_count, 12 if alternate else 6)
+                wait.assert_called_with(0.5)
             self.assertEqual(len(requests), 14 if alternate else 7)
             self.assertEqual(len(set(requests)), 2 if alternate else 1)
             return json.loads(file.read_text())
@@ -83,6 +100,9 @@ class Publisher(unittest.TestCase):
 
     def test_alternate_range_on_regression(self):
         self.assertEqual(self.run_job([1, 1, 1, 0, 0, 1], alternate=initial)["players"], 11)
+
+    def test_stop_immediately_on_rate_limit(self):
+        self.run_job([28, 12, "429", 5, 6, 1, 1], error=True)
 
     def test_no_publication_on_invalid_input(self):
         for values in ([10, 2, 1, 0, 0, 1], [12, 1, 1, 0, 0, 1], [12, 13, 1, 0, 0, 1],
